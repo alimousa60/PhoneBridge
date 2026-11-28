@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PhoneBridge</string>
+
+    <string name="accessibility_service_label">PhoneBridge — التحكم عن بُعد</string>
+    <string name="accessibility_service_description">تنفيذ اللمسات والمفاتيح والنص القادمة من الكمبيوتر الموثوق عبر قناة تحكم مشفّرة داخل الشبكة المحلية. لا يُرسل أي محتوى إلى أي طرف خارجي.</string>
+
+    <string name="session_notification_channel">مشاركة الشاشة</string>
+    <string name="session_notification_title">جارية مشاركة الشاشة</string>
+    <string name="session_notification_text">الشاشة معروضة على الكمبيوتر الموثوق</string>
+    <string name="stop_sharing">إيقاف المشاركة</string>
+
+    <string name="control_notification_channel">التحكم عن بُعد</string>
+    <string name="control_notification_title">التحكم عن بُعد نشط</string>
+    <string name="control_notification_text">التحكم من الكمبيوتر الموثوق مفعّل</string>
+
+    <string name="file_notification_channel">نقل الملفات</string>
+    <string name="file_received_title">تم استلام ملف</string>
+</resources>

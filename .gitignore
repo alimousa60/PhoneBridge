@@ -1,0 +1,42 @@
+# .gitignore for PhoneBridge
+## .NET
+bin/
+obj/
+out/
+*.user
+*.suo
+.vs/
+TestResults/
+
+## Secrets & local data (NEVER commit)
+keys.json
+certs/
+*.pfx
+*.p12
+*.db
+*.db-shm
+*.db-wal
+*.jks
+*.keystore
+
+## Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+
+## Logs, scratch test output & OS
+*.log
+testlog.txt
+test_output.txt
+tmp_test_output.txt
+android/build-cp.txt
+Thumbs.db
+.DS_Store
+desktop.ini

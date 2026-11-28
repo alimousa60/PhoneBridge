@@ -1,0 +1,123 @@
+<Window x:Class="PhoneBridge.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PhoneBridge — عرض شاشة الهاتف"
+        Width="1280"
+        Height="800"
+        MinWidth="1080"
+        MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        FlowDirection="RightToLeft"
+        Background="{StaticResource WindowBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="212"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== navigation rail (right side under RTL) ===== -->
+        <Border Grid.Row="0"
+                Grid.Column="0"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,1,0">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top" Margin="18,20,18,14">
+                    <TextBlock Text="PhoneBridge"
+                               FontSize="21"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextBrush}"/>
+                    <TextBlock Text="عرض شاشة الهاتف عبر الشبكة المحلية"
+                               FontSize="11.5"
+                               Foreground="{StaticResource MutedBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,5,0,0"/>
+                </StackPanel>
+
+                <ListBox ItemsSource="{Binding NavItems}"
+                         SelectedItem="{Binding SelectedNavItem}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Margin="10,0,10,14"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0,2"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Style.Triggers>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Background" Value="#1F6FEB33"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="13,10" CornerRadius="6">
+                                <TextBlock Text="{Binding Label}"
+                                           FontSize="14.5"
+                                           Foreground="{StaticResource TextBrush}"/>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== page host (views are created once and cached) ===== -->
+        <ContentControl Grid.Row="0"
+                        Grid.Column="1"
+                        x:Name="ContentHost"
+                        Margin="18,16,18,10"/>
+
+        <!-- ===== global status bar ===== -->
+        <Border Grid.Row="1"
+                Grid.Column="0"
+                Grid.ColumnSpan="2"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="16,8">
+            <!--
+                DockPanel: presence hugs the RTL start (physical right), the
+                server URL the physical left — the old Grid + HorizontalAlignment
+                overlapped both texts on the right edge under FlowDirection=RTL.
+            -->
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Ellipse Width="9" Height="9" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="#6E7681"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PresenceStateText}"
+                                                 Value="متصل بالخادم ✓">
+                                        <Setter Property="Fill" Value="#2EA043"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding PresenceStateText}"
+                               Margin="9,0,0,0"
+                               VerticalAlignment="Center"
+                               FontSize="12.5"
+                               Foreground="{StaticResource TextBrush}"/>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Left"
+                           Text="{Binding ServerText}"
+                           VerticalAlignment="Center"
+                           FlowDirection="LeftToRight"
+                           FontSize="12"
+                           Foreground="{StaticResource MutedBrush}"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

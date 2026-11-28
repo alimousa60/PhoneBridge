@@ -1,0 +1,11 @@
+# Normalize line endings; keep binaries untouched.
+* text=auto
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.apk binary
+*.dll binary
+*.exe binary
+*.jar binary
+*.pfx binary

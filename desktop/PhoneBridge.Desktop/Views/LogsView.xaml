@@ -1,0 +1,98 @@
+<UserControl x:Class="PhoneBridge.Desktop.Views.LogsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="سجل الجلسات" Style="{StaticResource SectionTitle}"/>
+            <Button Content="تحديث"
+                    Command="{Binding LoadCommand}"
+                    Style="{StaticResource GhostButton}"
+                    HorizontalAlignment="Left"
+                    Padding="14,4"/>
+        </Grid>
+
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{Binding StatusText}"
+                   Style="{StaticResource MutedText}"
+                   Margin="0,0,0,10"/>
+
+        <!-- header -->
+        <Grid DockPanel.Dock="Top" Margin="4,0,4,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="130"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="90"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="البداية" Style="{StaticResource TableHeader}"/>
+            <TextBlock Grid.Column="1" Text="المدة" Style="{StaticResource TableHeader}"/>
+            <TextBlock Grid.Column="2" Text="الحالة" Style="{StaticResource TableHeader}"/>
+            <TextBlock Grid.Column="3" Text="سبب الانتهاء" Style="{StaticResource TableHeader}"/>
+            <TextBlock Grid.Column="4" Text="FPS" Style="{StaticResource TableHeader}"/>
+            <TextBlock Grid.Column="5" Text="RTT" Style="{StaticResource TableHeader}"/>
+            <TextBlock Grid.Column="6" Text="النقل" Style="{StaticResource TableHeader}"/>
+            <TextBlock Grid.Column="7" Text="المعرّف" Style="{StaticResource TableHeader}"/>
+        </Grid>
+
+        <ListBox ItemsSource="{Binding Rows}"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0,0,0,4"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="BorderThickness" Value="0"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="#1B2129"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="4,7">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="70"/>
+                                <ColumnDefinition Width="80"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="70"/>
+                                <ColumnDefinition Width="80"/>
+                                <ColumnDefinition Width="90"/>
+                                <ColumnDefinition Width="80"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding Time}"
+                                       FlowDirection="LeftToRight" FontSize="12"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Duration}"
+                                       FlowDirection="LeftToRight" FontSize="12"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Status}"
+                                       Foreground="{StaticResource TextBrush}"/>
+                            <TextBlock Grid.Column="3" Text="{Binding EndReason}"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Grid.Column="4" Text="{Binding Fps}"
+                                       FlowDirection="LeftToRight" FontSize="12"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Grid.Column="5" Text="{Binding Rtt}"
+                                       FlowDirection="LeftToRight" FontSize="12"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Grid.Column="6" Text="{Binding Traffic}"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Grid.Column="7" Text="{Binding Id}"
+                                       FlowDirection="LeftToRight" FontSize="12"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,113 @@
+<UserControl x:Class="PhoneBridge.Desktop.Views.SessionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="OnLoaded">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===== toolbar ===== -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <Button Content="بدء الجلسة"
+                        Command="{Binding StartSessionCommand}"
+                        Style="{StaticResource PrimaryButton}"/>
+                <Button Content="إيقاف البث"
+                        Command="{Binding StopSessionCommand}"
+                        Style="{StaticResource DangerButton}"
+                        Margin="8,0,0,0"/>
+                <Rectangle Width="1" Fill="{StaticResource BorderBrush}" Margin="12,4"/>
+                <Button Content="نسخ إلى الهاتف"
+                        Command="{Binding PushClipboardCommand}"
+                        Style="{StaticResource GhostButton}"/>
+                <Button Content="استلام من الهاتف"
+                        Command="{Binding PullClipboardCommand}"
+                        Style="{StaticResource GhostButton}"
+                        Margin="8,0,0,0"/>
+                <Button Content="إرسال ملف…"
+                        Command="{Binding SendFileCommand}"
+                        Style="{StaticResource GhostButton}"
+                        Margin="8,0,0,0"/>
+            </StackPanel>
+
+            <TextBlock Grid.Column="2"
+                       Text="{Binding StatusText}"
+                       Foreground="{StaticResource AccentTextBrush}"
+                       FontWeight="SemiBold"
+                       FontSize="14"
+                       VerticalAlignment="Center"/>
+        </Grid>
+
+        <!-- ===== video ===== -->
+        <Border Grid.Row="1"
+                Background="Black"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                ClipToBounds="True">
+            <Grid x:Name="VideoGrid">
+                <!-- WebView2 host is created in code-behind (SessionView.xaml.cs). -->
+                <TextBlock Text="{Binding PlaceholderText}"
+                           Foreground="{StaticResource MutedBrush}"
+                           FontSize="16"
+                           TextAlignment="Center"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="24"/>
+            </Grid>
+        </Border>
+
+        <!-- ===== status bar: connection / FPS / RTT / bitrate / quality ===== -->
+        <Border Grid.Row="2"
+                Style="{StaticResource Card}"
+                Margin="0,10,0,0"
+                Padding="14,9">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="الاتصال:" Style="{StaticResource StatLabel}"/>
+                <TextBlock Text="{Binding ConnText}" Style="{StaticResource StatValue}"/>
+                <TextBlock Text="| " Style="{StaticResource StatSep}"/>
+                <TextBlock Text="الإطارات:" Style="{StaticResource StatLabel}"/>
+                <TextBlock Text="{Binding FpsText}" Style="{StaticResource StatValue}"/>
+                <TextBlock Text="| " Style="{StaticResource StatSep}"/>
+                <TextBlock Text="زمن الاستجابة:" Style="{StaticResource StatLabel}"/>
+                <TextBlock Text="{Binding RttText}" Style="{StaticResource StatValue}"/>
+                <TextBlock Text="| " Style="{StaticResource StatSep}"/>
+                <TextBlock Text="السرعة:" Style="{StaticResource StatLabel}"/>
+                <TextBlock Text="{Binding BitrateText}" Style="{StaticResource StatValue}"/>
+                <TextBlock Text="| " Style="{StaticResource StatSep}"/>
+                <TextBlock Text="الجودة:" Style="{StaticResource StatLabel}"/>
+                <TextBlock Text="{Binding QualityText}" Style="{StaticResource StatValue}"/>
+                <TextBlock Text="| " Style="{StaticResource StatSep}"/>
+                <TextBlock Text="الدقة:" Style="{StaticResource StatLabel}"/>
+                <TextBlock Text="{Binding ResolutionText}" Style="{StaticResource StatValue}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== technical log ===== -->
+        <Expander Grid.Row="3"
+                  Header="التفاصيل التقنية"
+                  Foreground="{StaticResource MutedBrush}"
+                  Margin="0,8,0,0"
+                  IsExpanded="False">
+            <ListBox ItemsSource="{Binding JsLog}"
+                     MaxHeight="130"
+                     Background="#0B0E11"
+                     BorderBrush="{StaticResource BorderBrush}"
+                     BorderThickness="1"
+                     FontFamily="Consolas"
+                     FontSize="11"
+                     FlowDirection="LeftToRight"
+                     Foreground="{StaticResource MutedBrush}"/>
+        </Expander>
+    </Grid>
+</UserControl>

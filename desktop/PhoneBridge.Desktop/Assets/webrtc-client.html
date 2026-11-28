@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>PhoneBridge</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+    #stage { position: relative; width: 100%; height: 100%; outline: none;
+             touch-action: none; user-select: none; -webkit-user-select: none; }
+    #video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  </style>
+</head>
+<body>
+  <div id="stage" tabindex="0">
+    <video id="video" autoplay playsinline muted></video>
+  </div>
+
+  <script>
+  "use strict";
+  /*
+   * PhoneBridge desktop bridge page (ADR-3, docs/05-protocol.md §4/§5).
+   * Self-contained: no CDN, no external resources.
+   *   C# → JS: {k:"init",sessionId} {k:"rtc",t,d} {k:"send",d} {k:"stop"}
+   *   JS → C#: {k:"ready"} {k:"rtc",t,d} {k:"recv",d} {k:"log",m}
+   * The PHONE is the offerer (it sends rtc.offer); this page only answers.
+   * ICE servers: [] — LAN peer-to-peer only (ADR-2).
+   */
+
+  const stage = document.getElementById("stage");
+  const video = document.getElementById("video");
+
+  let pc = null;                 // RTCPeerConnection
+  let dc = null;                 // "control" DataChannel (created by the phone)
+  let sessionId = null;
+  const pendingRtc = [];         // rtc frames that arrived before init
+  const remoteIce = [];          // candidates buffered until the remote SDP is set
+  const outbox = [];             // control frames held until the DC opens
+  let typingBuffer = "";         // accumulated keystrokes for the phone's ACTION_SET_TEXT
+
+  // ------------------------------------------------------------ C# messaging
+
+  function post(msg) {
+    try {
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage(msg);
+      }
+    } catch (e) { /* bridge not attached yet */ }
+  }
+
+  function log(m) { post({ k: "log", m: String(m) }); }
+
+  // ------------------------------------------------------------- WebRTC core
+
+  function init(sid) {
+    teardown();
+    sessionId = sid;
+    pc = new RTCPeerConnection({ iceServers: [] }); // LAN P2P — no STUN/TURN
+
+    pc.onicecandidate = (ev) => {
+      if (!ev.candidate) return; // end-of-candidates: nothing to relay
+      post({
+        k: "rtc", t: "ice",
+        d: {
+          candidate: ev.candidate.candidate,
+          sdpMid: ev.candidate.sdpMid == null ? "0" : ev.candidate.sdpMid,
+          sdpMLineIndex: ev.candidate.sdpMLineIndex == null ? 0 : ev.candidate.sdpMLineIndex
+        }
+      });
+    };
+
+    pc.ontrack = (ev) => {
+      const stream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+      if (video.srcObject !== stream) video.srcObject = stream;
+      const play = video.play();
+      if (play && play.catch) play.catch(() => { /* autoplay is muted — safe */ });
+      log("track: " + ev.track.kind);
+    };
+
+    pc.ondatachannel = (ev) => attachChannel(ev.channel);
+    pc.onconnectionstatechange = () => log("pc: " + pc.connectionState);
+    pc.oniceconnectionstatechange = () => log("ice: " + pc.iceConnectionState);
+
+    log("init " + sid);
+
+    // Frames that raced ahead of init (offer before session.active handling).
+    const queued = pendingRtc.splice(0, pendingRtc.length);
+    for (const item of queued) handleRtc(item.t, item.d);
+  }
+
+  async function handleRtc(t, d) {
+    if (!pc) { pendingRtc.push({ t, d }); return; }
+    try {
+      if (t === "offer") {
+        await pc.setRemoteDescription({ type: "offer", sdp: d.sdp });
+        await flushRemoteIce();
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        post({ k: "rtc", t: "answer", d: { sdp: pc.localDescription.sdp } });
+        log("answered offer");
+      } else if (t === "answer") {
+        await pc.setRemoteDescription({ type: "answer", sdp: d.sdp });
+        await flushRemoteIce();
+      } else if (t === "ice") {
+        const cand = {
+          candidate: d.candidate,
+          sdpMid: d.sdpMid == null ? "0" : d.sdpMid,
+          sdpMLineIndex: d.sdpMLineIndex == null ? 0 : d.sdpMLineIndex
+        };
+        if (pc.remoteDescription && pc.remoteDescription.type) {
+          await pc.addIceCandidate(cand).catch((e) => log("ice: " + e));
+        } else {
+          remoteIce.push(cand); // applied right after the remote SDP
+        }
+      } else if (t === "restart") {
+        if (pc.restartIce) pc.restartIce();
+      } else {
+        log("rtc unknown: " + t);
+      }
+    } catch (e) {
+      log("rtc " + t + ": " + e);
+    }
+  }
+
+  async function flushRemoteIce() {
+    const queued = remoteIce.splice(0, remoteIce.length);
+    for (const cand of queued) {
+      try { await pc.addIceCandidate(cand); } catch (e) { log("ice: " + e); }
+    }
+  }
+
+  function attachChannel(channel) {
+    dc = channel;
+    dc.binaryType = "arraybuffer";
+    dc.onopen = () => { log("dc open"); flushOutbox(); };
+    dc.onclose = () => log("dc closed");
+    dc.onerror = () => log("dc error");
+    dc.onmessage = (ev) => {
+      if (typeof ev.data !== "string") return; // protocol channel is JSON text only
+      let obj;
+      try { obj = JSON.parse(ev.data); }
+      catch (e) { log("dc: malformed json"); return; }
+      post({ k: "recv", d: obj });
+    };
+    if (dc.readyState === "open") flushOutbox();
+  }
+
+  function teardown() {
+    pendingRtc.length = 0;
+    remoteIce.length = 0;
+    outbox.length = 0;
+    typingBuffer = "";
+    if (dc) {
+      try { dc.onmessage = null; dc.onclose = null; dc.close(); } catch (e) {}
+      dc = null;
+    }
+    if (pc) {
+      try {
+        pc.onicecandidate = null; pc.ontrack = null;
+        pc.ondatachannel = null; pc.onconnectionstatechange = null;
+        pc.close();
+      } catch (e) {}
+      pc = null;
+    }
+    video.srcObject = null;
+    sessionId = null;
+  }
+
+  // ------------------------------------------------------- control channel out
+
+  function sendControl(d) {
+    outbox.push(d);
+    flushOutbox();
+  }
+
+  function flushOutbox() {
+    if (!dc || dc.readyState !== "open") return;
+    while (outbox.length > 0) {
+      // Backpressure cap (mirrors the phone's 2 MB guard); the reliable
+      // ordered channel keeps order once we resume.
+      if (dc.bufferedAmount > 4 * 1024 * 1024) { log("dc backpressure"); return; }
+      const d = outbox.shift();
+      try { dc.send(JSON.stringify(d)); }
+      catch (e) { outbox.unshift(d); log("dc send failed"); return; }
+    }
+  }
+
+  // ------------------------------------------------------------- input (§5.1)
+
+  function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+
+  // Letterbox-aware normalization: object-fit:contain math against the video's
+  // intrinsic size, so taps land exactly where the picture is (0..1 per §5.1).
+  function normalize(clientX, clientY) {
+    const rect = stage.getBoundingClientRect();
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) {
+      return {
+        x: clamp01((clientX - rect.left) / rect.width),
+        y: clamp01((clientY - rect.top) / rect.height)
+      };
+    }
+    const scale = Math.min(rect.width / vw, rect.height / vh);
+    const dispW = vw * scale, dispH = vh * scale;
+    const offX = (rect.width - dispW) / 2;
+    const offY = (rect.height - dispH) / 2;
+    return {
+      x: clamp01((clientX - rect.left - offX) / dispW),
+      y: clamp01((clientY - rect.top - offY) / dispH)
+    };
+  }
+
+  function pressureOf(e) {
+    return (e.pressure && e.pressure > 0) ? e.pressure : 0.5;
+  }
+
+  const pressed = new Set();
+
+  stage.addEventListener("pointerdown", (e) => {
+    stage.focus();
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    pressed.add(e.pointerId);
+    typingBuffer = ""; // a click may have moved the focused field
+    const p = normalize(e.clientX, e.clientY);
+    sendControl({ t: "touch", i: e.pointerId, e: "down", x: p.x, y: p.y, w: pressureOf(e) });
+    e.preventDefault();
+  });
+
+  stage.addEventListener("pointermove", (e) => {
+    if (!pressed.has(e.pointerId)) return; // hover is meaningless on the phone
+    const p = normalize(e.clientX, e.clientY);
+    sendControl({ t: "touch", i: e.pointerId, e: "move", x: p.x, y: p.y, w: pressureOf(e) });
+    e.preventDefault();
+  });
+
+  function releasePointer(e) {
+    if (!pressed.has(e.pointerId)) return;
+    pressed.delete(e.pointerId);
+    const p = normalize(e.clientX, e.clientY);
+    sendControl({ t: "touch", i: e.pointerId, e: "up", x: p.x, y: p.y, w: pressureOf(e) });
+    e.preventDefault();
+  }
+  stage.addEventListener("pointerup", releasePointer);
+  stage.addEventListener("pointercancel", releasePointer);
+
+  // Wheel → scroll; deltaMode conversion: lines×16, page×viewport (§5.1 dy≈-120).
+  stage.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    let dx = e.deltaX, dy = e.deltaY;
+    if (e.deltaMode === 1) { dx *= 16; dy *= 16; }
+    else if (e.deltaMode === 2) { dx *= stage.clientWidth; dy *= stage.clientHeight; }
+    sendControl({ t: "scroll", dx: dx, dy: dy });
+  }, { passive: false });
+
+  // Key map per §5.1 (arrows → Android DPAD names the phone side dispatches).
+  const KEY_MAP = {
+    "Enter": "ENTER", "Escape": "ESC", "Backspace": "BACK", "Tab": "TAB",
+    "Delete": "DELETE", "ArrowUp": "DPAD_UP", "ArrowDown": "DPAD_DOWN",
+    "ArrowLeft": "DPAD_LEFT", "ArrowRight": "DPAD_RIGHT"
+  };
+
+  stage.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return; // leave browser/system combos alone
+
+    const mapped = KEY_MAP[e.key];
+    if (mapped) {
+      e.preventDefault();
+      if (e.key === "Backspace") {
+        // ACTION_SET_TEXT replaces the field, so backspace re-sends the buffer.
+        if (typingBuffer.length > 0) {
+          typingBuffer = typingBuffer.slice(0, -1);
+          sendControl({ t: "text", v: typingBuffer });
+        }
+        return;
+      }
+      // Navigation keys invalidate the local typing context.
+      typingBuffer = "";
+      sendControl({ t: "key", k: mapped });
+      return;
+    }
+
+    if (e.key.length === 1) {
+      // Printable character: accumulate and re-send the whole line so the
+      // phone's ACTION_SET_TEXT always shows what has been typed so far.
+      e.preventDefault();
+      typingBuffer += e.key;
+      sendControl({ t: "text", v: typingBuffer });
+    }
+  });
+
+  // ------------------------------------------------------- C# message intake
+
+  function onHostMessage(m) {
+    if (!m || typeof m !== "object") return;
+    switch (m.k) {
+      case "init":
+        init(m.sessionId);
+        break;
+      case "rtc":
+        handleRtc(m.t, m.d || {});
+        break;
+      case "send":
+        if (m.d) sendControl(m.d);
+        break;
+      case "stop":
+        teardown();
+        log("stopped by host");
+        break;
+      default:
+        log("unknown host message: " + m.k);
+    }
+  }
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener("message", (ev) => onHostMessage(ev.data));
+  }
+
+  // The page itself is up: release any messages the bridge queued for us.
+  post({ k: "ready" });
+  </script>
+</body>
+</html>

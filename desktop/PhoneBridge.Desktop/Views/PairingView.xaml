@@ -1,0 +1,196 @@
+<UserControl x:Class="PhoneBridge.Desktop.Views.PairingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="400"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== QR + code card ===== -->
+        <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" Padding="20">
+            <StackPanel>
+                <TextBlock Text="رمز الاقتران" Style="{StaticResource SectionTitle}"/>
+                <TextBlock Text="امسح هذا الرمز من تطبيق الهاتف خلال 60 ثانية"
+                           Style="{StaticResource MutedText}"
+                           TextWrapping="Wrap"
+                           Margin="0,4,0,0"/>
+
+                <Border Background="White"
+                        Padding="14"
+                        CornerRadius="8"
+                        HorizontalAlignment="Center"
+                        Margin="0,16,0,0">
+                    <Image Width="216" Height="216"
+                           Stretch="Uniform"
+                           Source="{Binding QrPng, Converter={StaticResource PngToImage}}"/>
+                </Border>
+
+                <TextBlock Text="{Binding CodeText}"
+                           FontSize="32"
+                           FontWeight="Bold"
+                           FontFamily="Consolas"
+                           FlowDirection="LeftToRight"
+                           TextAlignment="Center"
+                           Foreground="{StaticResource AccentTextBrush}"
+                           Margin="0,16,0,0"/>
+
+                <TextBlock Text="{Binding CountdownText}"
+                           Style="{StaticResource MutedText}"
+                           TextAlignment="Center"
+                           HorizontalAlignment="Center"
+                           Margin="0,6,0,0"/>
+
+                <Button Content="إنشاء رمز جديد"
+                        Command="{Binding CreateCodeCommand}"
+                        Style="{StaticResource PrimaryButton}"
+                        HorizontalAlignment="Stretch"
+                        Margin="0,18,0,0"/>
+
+                <TextBlock Text="{Binding StatusText}"
+                           Style="{StaticResource MutedText}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,14,0,0"/>
+
+                <!-- ===== wireless onboarding (new device, no app installed yet) ===== -->
+                <Border Height="1"
+                        Background="{StaticResource BorderBrush}"
+                        Margin="0,16,0,0"/>
+
+                <TextBlock Text="جهاز جديد؟"
+                           Style="{StaticResource SectionTitle}"
+                           Margin="0,12,0,0"/>
+                <TextBlock Text="امسح هذا الرمز من هاتفك لتحميل التطبيق وتثبيته — لا حاجة لـ ADB"
+                           Style="{StaticResource MutedText}"
+                           TextWrapping="Wrap"
+                           Margin="0,4,0,0"/>
+
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0"
+                            Background="White"
+                            Padding="8"
+                            CornerRadius="6"
+                            VerticalAlignment="Top">
+                        <Image Width="96" Height="96"
+                               Stretch="Uniform"
+                               Source="{Binding OnboardingQrPng, Converter={StaticResource PngToImage}}"/>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="رابط التحميل:" Style="{StaticResource MutedText}"/>
+                        <TextBlock Text="{Binding OnboardingUrl}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   FlowDirection="LeftToRight"
+                                   TextAlignment="Right"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource AccentTextBrush}"
+                                   Margin="0,4,0,0"/>
+                        <TextBlock Text="الخطوات: حمّل التطبيق ← ثبّته ← افتحه ← أنشئ رمز اقتران من الحاسوب"
+                                   Style="{StaticResource MutedText}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== pending requests ===== -->
+        <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBlock Text="طلبات الاقتران" Style="{StaticResource SectionTitle}"/>
+                    <Button Content="تحديث"
+                            Command="{Binding LoadPendingCommand}"
+                            Style="{StaticResource GhostButton}"
+                            HorizontalAlignment="Left"
+                            Padding="14,4"/>
+                </Grid>
+
+                <TextBlock DockPanel.Dock="Bottom"
+                           Text="لا توجد طلبات حالياً. أنشئ رمزاً وامسحه من الهاتف ليظهر الطلب هنا."
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Foreground="{StaticResource MutedBrush}"
+                           Margin="0,12,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Pending.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <ListBox ItemsSource="{Binding Pending}"
+                         SelectedItem="{Binding SelectedRequest}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0,0,0,10"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#1B2129"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="14,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{Binding DeviceName}"
+                                                   FontSize="15"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextBrush}"/>
+                                        <TextBlock Margin="0,4,0,0">
+                                            <Run Text="{Binding Platform, Mode=OneWay}"
+                                                 Foreground="{StaticResource MutedBrush}"/>
+                                            <Run Text=" · " Foreground="{StaticResource MutedBrush}"/>
+                                            <Run Text="{Binding ReceivedAt, Mode=OneWay, StringFormat=yyyy/MM/dd HH:mm:ss}"
+                                                 Foreground="{StaticResource MutedBrush}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <Button Content="موافقة"
+                                                Style="{StaticResource PrimaryButton}"
+                                                Padding="16,6"
+                                                Command="{Binding DataContext.ApproveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"/>
+                                        <Button Content="رفض"
+                                                Style="{StaticResource DangerButton}"
+                                                Padding="16,6"
+                                                Margin="8,0,0,0"
+                                                Command="{Binding DataContext.RejectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
