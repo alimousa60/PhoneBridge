@@ -74,6 +74,13 @@ dependencies {
     // Biometric for MFA
     implementation("androidx.biometric:biometric:1.1.0")
 
+    // DEFECT FIX: biometric:1.1.0 pins androidx.fragment:1.2.5, whose legacy 16-bit
+    // requestCode check rejects the codes ActivityResultRegistry (activity 1.9.0)
+    // generates -> IllegalArgumentException "Can only use lower 16 bits for
+    // requestCode" on the first permission launch (crash at startup).
+    // fragment 1.6.0+ removed that check for the Activity Result API path.
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
+
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     testImplementation("junit:junit:4.13.2")
